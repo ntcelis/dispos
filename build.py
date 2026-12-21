@@ -104,6 +104,43 @@ def merge(slots: list[tuple[datetime, datetime]]) -> list[tuple[datetime, dateti
     return [(a, b) for a, b in out]
 
 
+JOURS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+        "août", "septembre", "octobre", "novembre", "décembre"]
+
+
+def fr_date(d: date) -> str:
+    return f"{JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year}"
+
+
+def plain_list(busy: list[dict]) -> str:
+    """Liste des plages occupées, écrite EN DUR dans le HTML.
+
+    Elle doit exister dans la source de la page, pas être construite par
+    JavaScript : les lecteurs automatiques (assistants, scripts) ne l'exécutent
+    pas et ne verraient qu'une page vide — donc « libre » partout.
+    """
+    rows = []
+    for item in busy:
+        if "d" in item:
+            d = date.fromisoformat(item["d"])
+            rows.append((d.isoformat() + "T00:00", f"{fr_date(d)} — journée entière"))
+        else:
+            s = datetime.fromisoformat(item["s"])
+            e = datetime.fromisoformat(item["e"])
+            tail = "" if s.date() == e.date() else " (le lendemain)"
+            rows.append((item["s"],
+                         f"{fr_date(s.date())} — {s:%H:%M} à {e:%H:%M}{tail}"))
+    rows.sort()
+    if not rows:
+        return ("<p>Aucune plage occupée sur la période publiée : "
+                "tout est libre.</p>")
+    lis = "\n".join(f"      <li>{txt}</li>" for _, txt in rows)
+    return ("<ul>\n" + lis + "\n    </ul>\n"
+            "    <p>Ces plages sont occupées. Tout créneau absent de cette "
+            "liste est libre.</p>")
+
+
 def main() -> int:
     srcs = sources()
     if not srcs:
@@ -170,6 +207,7 @@ def main() -> int:
     page = TEMPLATE.read_text(encoding="utf-8")
     page = page.replace("__BUSY__", json.dumps(busy, ensure_ascii=False, indent=2))
     page = page.replace("__GENERATED_AT__", stamp)
+    page = page.replace("__PLAIN_LIST__", plain_list(busy))
 
     OUT_DIR.mkdir(exist_ok=True)
     (OUT_DIR / "index.html").write_text(page, encoding="utf-8")
