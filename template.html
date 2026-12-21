@@ -124,6 +124,18 @@
   .slot span{opacity:.7;font-size:.74rem}
   .free{margin-top:5px;font-size:.8rem;color:var(--accent)}
 
+  .plain{
+    margin-top:14px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;
+  }
+  .plain summary{cursor:pointer;font-size:.82rem;color:var(--ink-soft)}
+  .plain ul{margin:10px 0 2px;padding-left:18px}
+  .plain li{
+    font-size:.82rem;font-variant-numeric:tabular-nums;
+    margin-bottom:2px;color:var(--ink);
+  }
+  .plain p{font-size:.8rem;color:var(--ink-soft);margin-top:8px}
+
   footer{
     margin-top:18px;font-size:.76rem;color:var(--ink-soft);
     display:flex;gap:6px;flex-wrap:wrap;align-items:baseline;
@@ -158,6 +170,11 @@
     <div class="grid" id="grid"></div>
     <div class="list" id="list"></div>
   </div>
+
+  <details class="plain">
+    <summary>Toutes les plages occupées, en texte</summary>
+    __PLAIN_LIST__
+  </details>
 
   <footer>
     <span id="stamp"></span>
