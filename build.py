@@ -165,15 +165,35 @@ def main() -> int:
         busy.append({"s": s.strftime("%Y-%m-%dT%H:%M"),
                      "e": e.strftime("%Y-%m-%dT%H:%M")})
 
+    stamp = datetime.now(TZ).strftime("%Y-%m-%dT%H:%M")
+
     page = TEMPLATE.read_text(encoding="utf-8")
     page = page.replace("__BUSY__", json.dumps(busy, ensure_ascii=False, indent=2))
-    page = page.replace("__GENERATED_AT__", datetime.now(TZ).strftime("%Y-%m-%dT%H:%M"))
+    page = page.replace("__GENERATED_AT__", stamp)
 
     OUT_DIR.mkdir(exist_ok=True)
     (OUT_DIR / "index.html").write_text(page, encoding="utf-8")
     (OUT_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    log(f"OK : {len(busy)} plages écrites dans {OUT_DIR / 'index.html'}")
+    # Versions lisibles par un script ou un assistant : la page HTML garde ses
+    # données dans un <script>, que la plupart des lecteurs automatiques ignorent.
+    lines = ["# Plages OCCUPEES (heure de Bruxelles). Tout le reste est libre.",
+             f"# Genere le {stamp}", ""]
+    for item in busy:
+        if "d" in item:
+            lines.append(f"{item['d']}  journee entiere")
+        else:
+            day, start = item["s"].split("T")
+            end_day, end = item["e"].split("T")
+            suffix = "" if end_day == day else f"  (fin le {end_day})"
+            lines.append(f"{day}  {start}-{end}{suffix}")
+    (OUT_DIR / "busy.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT_DIR / "busy.json").write_text(
+        json.dumps({"generated_at": stamp, "timezone": "Europe/Brussels", "busy": busy},
+                   ensure_ascii=False, indent=2),
+        encoding="utf-8")
+
+    log(f"OK : {len(busy)} plages écrites dans {OUT_DIR}/ (index.html, busy.txt, busy.json)")
     return 0
 
 
