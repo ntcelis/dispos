@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Disponibilités — Nicolas Celis</title>
+<meta name="claude:search" content="Une page publique de disponibilités qui réunit plusieurs agendas en une seule vue hebdomadaire. Elle n'affiche que des blocs « Occupé » avec leurs horaires : aucun intitulé, lieu ni participant. On navigue de semaine en semaine pour repérer les créneaux libres et proposer une date de réunion. Ressemble à un calendrier libre/occupé ou à une page free-busy.">
+<meta name="color-scheme" content="light">
+<style>
+  :root{
+    --ink:#16181d;
+    --ink-soft:#5c6370;
+    --line:#e4e6ea;
+    --line-soft:#f0f1f4;
+    --bg:#fbfbfc;
+    --card:#ffffff;
+    --busy:#2f3744;
+    --busy-edge:#1d232c;
+    --accent:#3d6b5a;
+    --today:#fdf8ec;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--ink);
+    line-height:1.5;padding:24px 16px 56px;
+  }
+  .wrap{max-width:1000px;margin:0 auto}
+
+  header{margin-bottom:24px}
+  h1{font-size:1.45rem;font-weight:650;letter-spacing:-.02em}
+  .lede{color:var(--ink-soft);font-size:.9rem;margin-top:6px;max-width:62ch}
+
+  .bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    margin:20px 0 14px;
+  }
+  button{
+    font:inherit;font-size:.85rem;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);
+    border-radius:7px;padding:6px 12px;cursor:pointer;
+    transition:border-color .12s,background .12s;
+  }
+  button:hover{border-color:#c9ccd3;background:#fff}
+  button:active{background:var(--line-soft)}
+  .bar .range{
+    font-size:.9rem;font-weight:600;margin-left:4px;
+    font-variant-numeric:tabular-nums;
+  }
+  .spacer{flex:1}
+  .legend{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--ink-soft)}
+  .swatch{width:13px;height:13px;border-radius:3px;background:var(--busy);flex:none}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);
+    border-radius:12px;overflow:hidden;
+  }
+
+  /* ---------- desktop grid ---------- */
+  .grid{display:grid;grid-template-columns:52px repeat(7,1fr);padding-bottom:11px}
+  .corner{border-bottom:1px solid var(--line)}
+  .dayhead{
+    border-bottom:1px solid var(--line);border-left:1px solid var(--line-soft);
+    padding:9px 4px 8px;text-align:center;
+  }
+  .dayhead .dow{font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft)}
+  .dayhead .num{font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px}
+  .dayhead.is-today{background:var(--today)}
+  .dayhead.is-today .num{color:var(--accent)}
+  .dayhead.weekend .dow,.dayhead.weekend .num{color:#9aa0ab}
+
+  .gutter{position:relative;border-right:1px solid var(--line)}
+  .gutter span{
+    position:absolute;right:7px;transform:translateY(-50%);
+    font-size:.68rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;
+  }
+  .col{position:relative;border-left:1px solid var(--line-soft)}
+  .col.is-today{background:var(--today)}
+  .hline{position:absolute;left:0;right:0;border-top:1px solid var(--line-soft)}
+  .nowline{position:absolute;left:0;right:0;border-top:2px solid var(--accent);z-index:3}
+
+  .busy{
+    position:absolute;left:3px;right:3px;
+    background:var(--busy);border:1px solid var(--busy-edge);
+    border-radius:5px;color:#fff;
+    font-size:.68rem;line-height:1.25;
+    padding:3px 5px;overflow:hidden;z-index:2;
+  }
+  .busy .t{font-variant-numeric:tabular-nums;opacity:.72;font-size:.64rem}
+  .busy.tight{padding:1px 5px;font-size:.62rem}
+  .busy.tight .t{display:none}
+  .busy.edge{
+    height:15px;padding:0 4px;display:flex;align-items:center;
+    justify-content:center;border-radius:3px;opacity:.82;
+  }
+  .busy.edge .t{opacity:1;font-size:.6rem;letter-spacing:-.01em}
+
+  .allday{
+    display:flex;gap:3px;padding:4px 3px;min-height:26px;
+    border-bottom:1px solid var(--line);border-left:1px solid var(--line-soft);
+  }
+  .allday.is-today{background:var(--today)}
+  .allday .chip{
+    flex:1;background:var(--busy);border-radius:4px;color:#fff;
+    font-size:.62rem;padding:2px 4px;text-align:center;
+  }
+
+  /* ---------- mobile list ---------- */
+  .list{display:none}
+  .day{border-bottom:1px solid var(--line-soft);padding:12px 14px}
+  .day:last-child{border-bottom:0}
+  .day.is-today{background:var(--today)}
+  .day h3{font-size:.82rem;font-weight:600;display:flex;gap:8px;align-items:baseline}
+  .day h3 em{font-style:normal;color:var(--ink-soft);font-weight:400;font-size:.78rem}
+  .slots{margin-top:7px;display:flex;flex-direction:column;gap:5px}
+  .slot{
+    background:var(--busy);color:#fff;border-radius:6px;
+    padding:5px 9px;font-size:.8rem;font-variant-numeric:tabular-nums;
+    display:flex;justify-content:space-between;gap:10px;
+  }
+  .slot b{font-weight:500}
+  .slot span{opacity:.7;font-size:.74rem}
+  .free{margin-top:5px;font-size:.8rem;color:var(--accent)}
+
+  footer{
+    margin-top:18px;font-size:.76rem;color:var(--ink-soft);
+    display:flex;gap:6px;flex-wrap:wrap;align-items:baseline;
+  }
+  footer .dot{opacity:.4}
+
+  @media (max-width:760px){
+    .grid{display:none}
+    .list{display:block}
+    .bar .range{width:100%;margin:0 0 2px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Disponibilités — Nicolas Celis</h1>
+    <p class="lede">Agendas communal, Squareflow et familial réunis. Seules les plages occupées apparaissent&nbsp;: ni intitulé, ni lieu, ni participant. Fuseau&nbsp;: Europe/Bruxelles.</p>
+  </header>
+
+  <div class="bar">
+    <button id="prev" aria-label="Semaine précédente">←</button>
+    <button id="next" aria-label="Semaine suivante">→</button>
+    <button id="today">Cette semaine</button>
+    <span class="range" id="range"></span>
+    <span class="spacer"></span>
+    <span class="legend"><span class="swatch"></span> Occupé</span>
+  </div>
+
+  <div class="card">
+    <div class="grid" id="grid"></div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <footer>
+    <span id="stamp"></span>
+    <span class="dot">•</span>
+    <span id="count"></span>
+  </footer>
+
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   BUSY — plages occupées, fusionnées depuis les agendas sources.
+   Chaque entrée : { s: "YYYY-MM-DDTHH:MM", e: "YYYY-MM-DDTHH:MM" }
+   ou { d: "YYYY-MM-DD" } pour une journée entière.
+   Heure locale Europe/Bruxelles. Aucun autre champ n'est publié.
+------------------------------------------------------------------ */
+const BUSY = __BUSY__;
+const GENERATED_AT = "__GENERATED_AT__";
+
+/* ---------------- helpers ---------------- */
+const DAY_START = 8, DAY_END = 23;          // heures affichées
+const PX_PER_HOUR = 44;
+const DOW = ["lun","mar","mer","jeu","ven","sam","dim"];
+const MONTHS = ["janvier","février","mars","avril","mai","juin","juillet",
+                "août","septembre","octobre","novembre","décembre"];
+
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => {
+  const [date,time] = s.split("T");
+  const [y,m,d] = date.split("-").map(Number);
+  const [hh,mm] = (time||"00:00").split(":").map(Number);
+  return new Date(y, m-1, d, hh, mm);
+};
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function mondayOf(d){
+  const r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  r.setDate(r.getDate() - ((r.getDay()+6) % 7));
+  return r;
+}
+
+/* normalise : découpe les plages qui franchissent minuit, par jour */
+const timed = [], allday = new Set();
+for (const b of BUSY){
+  if (b.d){ allday.add(b.d); continue; }
+  let s = parse(b.s), e = parse(b.e);
+  while (s < e){
+    const midnight = new Date(s.getFullYear(), s.getMonth(), s.getDate()+1);
+    const cut = e < midnight ? e : midnight;
+    timed.push({ s: new Date(s), e: new Date(cut), key: ymd(s) });
+    s = cut;
+  }
+}
+timed.sort((a,b) => a.s - b.s);
+const slotsFor = key => timed.filter(t => t.key === key);
+
+/* ---------------- rendu ---------------- */
+let cursor = mondayOf(new Date());
+
+function render(){
+  const days = Array.from({length:7}, (_,i) => {
+    const d = new Date(cursor); d.setDate(d.getDate()+i); return d;
+  });
+  const todayKey = ymd(new Date());
+
+  /* en-tête de plage */
+  const a = days[0], b = days[6];
+  const rangeTxt = a.getMonth() === b.getMonth()
+    ? `${a.getDate()}–${b.getDate()} ${MONTHS[a.getMonth()]} ${a.getFullYear()}`
+    : `${a.getDate()} ${MONTHS[a.getMonth()]} – ${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`;
+  document.getElementById("range").textContent = rangeTxt;
+
+  /* ---- grille desktop ---- */
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  const height = (DAY_END - DAY_START) * PX_PER_HOUR;
+
+  grid.appendChild(el("div","corner"));
+  days.forEach(d => {
+    const h = el("div","dayhead" + (ymd(d)===todayKey ? " is-today":"") + (d.getDay()%6===0 ? " weekend":""));
+    h.innerHTML = `<div class="dow">${DOW[(d.getDay()+6)%7]}</div><div class="num">${d.getDate()}</div>`;
+    grid.appendChild(h);
+  });
+
+  /* bandeau journée entière, seulement s'il y en a */
+  if (days.some(d => allday.has(ymd(d)))){
+    grid.appendChild(el("div","corner"));
+    days.forEach(d => {
+      const cell = el("div","allday" + (ymd(d)===todayKey ? " is-today":""));
+      if (allday.has(ymd(d))) cell.innerHTML = `<div class="chip">Occupé</div>`;
+      grid.appendChild(cell);
+    });
+  }
+
+  const gutter = el("div","gutter");
+  gutter.style.height = height + "px";
+  for (let h = DAY_START; h <= DAY_END; h++){
+    const s = document.createElement("span");
+    s.style.top = ((h - DAY_START) * PX_PER_HOUR) + "px";
+    s.textContent = pad(h) + "h";
+    gutter.appendChild(s);
+  }
+  grid.appendChild(gutter);
+
+  days.forEach(d => {
+    const key = ymd(d);
+    const col = el("div","col" + (key===todayKey ? " is-today":""));
+    col.style.height = height + "px";
+    for (let h = DAY_START+1; h < DAY_END; h++){
+      const l = el("div","hline");
+      l.style.top = ((h - DAY_START) * PX_PER_HOUR) + "px";
+      col.appendChild(l);
+    }
+    if (key === todayKey){
+      const now = new Date();
+      const t = now.getHours() + now.getMinutes()/60;
+      if (t > DAY_START && t < DAY_END){
+        const n = el("div","nowline");
+        n.style.top = ((t - DAY_START) * PX_PER_HOUR) + "px";
+        col.appendChild(n);
+      }
+    }
+    slotsFor(key).forEach(sl => {
+      const span = DAY_END - DAY_START;
+      const raw_t = (sl.s.getHours() + sl.s.getMinutes()/60) - DAY_START;
+      let raw_b = (sl.e.getHours() + sl.e.getMinutes()/60) - DAY_START;
+      if (raw_b <= raw_t) raw_b = span;            // se termine à minuit
+      const t = Math.max(0, Math.min(span, raw_t));
+      const bt = Math.max(0, Math.min(span, raw_b));
+      const label = `${hhmm(sl.s)}–${hhmm(sl.e)}`;
+      // Entièrement hors de la grille : on épingle un repère au bord,
+      // pour ne jamais faire passer une plage occupée pour du libre.
+      if (bt - t < 0.08){
+        const edge = el("div","busy edge");
+        edge.style.top = (raw_b <= 0 ? 0 : (span * PX_PER_HOUR - 15)) + "px";
+        edge.innerHTML = `<div class="t">${label}</div>`;
+        col.appendChild(edge);
+        return;
+      }
+      const box = el("div","busy" + ((bt-t)*PX_PER_HOUR < 32 ? " tight":""));
+      box.style.top = (t * PX_PER_HOUR) + "px";
+      box.style.height = ((bt - t) * PX_PER_HOUR - 2) + "px";
+      box.innerHTML = `Occupé<div class="t">${label}</div>`;
+      col.appendChild(box);
+    });
+    grid.appendChild(col);
+  });
+
+  /* ---- liste mobile ---- */
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  days.forEach(d => {
+    const key = ymd(d);
+    const row = el("div","day" + (key===todayKey ? " is-today":""));
+    row.innerHTML = `<h3>${DOW[(d.getDay()+6)%7]} ${d.getDate()} <em>${MONTHS[d.getMonth()]}</em></h3>`;
+    const sl = slotsFor(key);
+    if (allday.has(key)){
+      row.innerHTML += `<div class="slots"><div class="slot"><b>Occupé</b><span>journée</span></div></div>`;
+    } else if (sl.length){
+      const inner = el("div","slots");
+      sl.forEach(s => {
+        const it = el("div","slot");
+        it.innerHTML = `<b>${hhmm(s.s)} – ${hhmm(s.e)}</b><span>occupé</span>`;
+        inner.appendChild(it);
+      });
+      row.appendChild(inner);
+    } else {
+      row.innerHTML += `<div class="free">Libre</div>`;
+    }
+    list.appendChild(row);
+  });
+
+  /* ---- pied ---- */
+  const n = days.reduce((acc,d) => acc + (allday.has(ymd(d)) ? 1 : slotsFor(ymd(d)).length), 0);
+  document.getElementById("count").textContent =
+    n === 0 ? "aucune plage occupée cette semaine"
+            : n === 1 ? "1 plage occupée cette semaine"
+                      : `${n} plages occupées cette semaine`;
+}
+
+function el(tag, cls){ const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+document.getElementById("prev").onclick  = () => { cursor.setDate(cursor.getDate()-7); render(); };
+document.getElementById("next").onclick  = () => { cursor.setDate(cursor.getDate()+7); render(); };
+document.getElementById("today").onclick = () => { cursor = mondayOf(new Date()); render(); };
+
+const g = parse(GENERATED_AT);
+document.getElementById("stamp").textContent =
+  `Mis à jour le ${g.getDate()} ${MONTHS[g.getMonth()]} ${g.getFullYear()} à ${hhmm(g)}`;
+
+render();
+</script>
+</body>
+</html>

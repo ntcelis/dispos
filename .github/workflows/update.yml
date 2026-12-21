@@ -1,0 +1,58 @@
+name: Mettre à jour les disponibilités
+
+on:
+  schedule:
+    # Toutes les heures à :23 — on évite :00, saturé côté GitHub.
+    - cron: "23 * * * *"
+  workflow_dispatch:        # bouton « Run workflow » pour forcer une mise à jour
+  push:
+    branches: [main]
+    paths:
+      - "build.py"
+      - "template.html"
+      - ".github/workflows/update.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Une seule mise à jour à la fois ; on ne coupe pas celle en cours.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances
+        run: pip install --quiet icalendar recurring-ical-events
+
+      - name: Générer la page
+        env:
+          ICS_COMMUNE: ${{ secrets.ICS_COMMUNE }}
+          ICS_SQUAREFLOW: ${{ secrets.ICS_SQUAREFLOW }}
+          ICS_FAMILLE: ${{ secrets.ICS_FAMILLE }}
+        run: python build.py
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
